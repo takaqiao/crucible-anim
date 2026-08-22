@@ -91,6 +91,11 @@ export async function runAnimation(label, fn) {
 /**
  * persist 计划的专用通道：**不进**共享串行队列，但主动给动作动画让路。
  *
+ * 【名字与用途】它服务的共性是「由 ActiveEffect 驱动、因此天然早于造成它的那个动作，
+ * 需要给动作动画让路」——不是「持久」。所以 trigger/effects.mjs 的一次性击杀爆发
+ * （playDeath，Task 15b）也走这里：同样是 ActiveEffect 落地驱动，同样会撞上顺序倒置。
+ * 名字保留是为了不夹带无关重构，别据此以为只有 persist cue 能用它。
+ *
  * 为什么不能走 runAnimation（Critical-2）：`playPlan()` 对带 persist cue 的计划
  * 在把序列交给 Sequencer 之后就返回（见 player/play.mjs 末尾），但即便如此，把状态动画
  * 塞进串行队列在语义上也是错的——
@@ -131,11 +136,7 @@ export async function runPersistAnimation(label, fn) {
 /**
  * 这条聊天卡是否带着本模组的计划。
  *
- * 抽成一个导出的判据，是因为它有三个消费者且必须永远一致：下面的播放闸门、
- * playFromMessage 自己的守卫、以及 Task 15 的重放菜单 condition
- * （IMPLEMENTATION-PLAN.md 里目前是就地重写的
- * `!!msg?.flags?.crucible?.metadata?.[META_KEY]`）。三处各写一遍迟早漂移，
- * 而漂移的表现是「菜单出现但点了没反应」这类最难查的症状。
+ * 播放条件、playFromMessage 和重放菜单共用此函数，保持对计划数据的判断一致。
  */
 export function planOf(message) {
   return message?.flags?.crucible?.metadata?.[META_KEY] ?? null;
