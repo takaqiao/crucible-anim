@@ -10,6 +10,8 @@ import {STATUS_GROUP, UNREACHABLE_STATUSES} from "../scripts/armory/persist.mjs"
 import {GENERATED_EFFECT_STATUS} from "../scripts/trigger/snapshot.mjs";
 import {FOUNDRY_DATA, FOUNDRY_CORE} from "../tools/paths.mjs";
 
+const {version: crucibleVersion} = JSON.parse(readFileSync(
+  `${FOUNDRY_DATA}/systems/crucible/system.json`, "utf8"));
 const SPELLCRAFT = `${FOUNDRY_DATA}/systems/crucible/module/const/spellcraft.mjs`;
 const STATUSES_SRC = `${FOUNDRY_DATA}/systems/crucible/module/const/statuses.mjs`;
 const ACTION_SRC = `${FOUNDRY_DATA}/systems/crucible/module/const/action.mjs`;
@@ -192,15 +194,17 @@ function parseDamageEnum(name) {
 }
 
 test("RUNE_DAMAGE / RUNE_RESOURCE 与 spellcraft.mjs 的 RUNES 逐项一致", () => {
+  // 冻结语料保留 0.11 的符文默认值。0.12.0 的 soul 默认使用 void，资源池仍为 morale。
+  const runeDamage = crucibleVersion === "0.12.0" ? {...RUNE_DAMAGE, soul: "void"} : RUNE_DAMAGE;
   const real = parseRunes();
   const realKeys = Object.keys(real);
   assert.equal(realKeys.length, 12, `源码解析出 ${realKeys.length} 个符文，应为 12`);
-  assert.deepEqual(Object.keys(RUNE_DAMAGE).sort(), [...realKeys].sort(), "RUNE_DAMAGE 键集合与源码不一致");
+  assert.deepEqual(Object.keys(runeDamage).sort(), [...realKeys].sort(), "RUNE_DAMAGE 键集合与源码不一致");
   assert.deepEqual(Object.keys(RUNE_RESOURCE).sort(), [...realKeys].sort(), "RUNE_RESOURCE 键集合与源码不一致");
 
-  const badDmg = realKeys.filter(k => RUNE_DAMAGE[k] !== real[k].damageType);
+  const badDmg = realKeys.filter(k => runeDamage[k] !== real[k].damageType);
   assert.deepEqual(badDmg, [], `伤害类型不一致：${badDmg.map(k =>
-    `${k}(表=${RUNE_DAMAGE[k]} 源=${real[k].damageType})`).join(", ")}`);
+    `${k}(表=${runeDamage[k]} 源=${real[k].damageType})`).join(", ")}`);
   const badRes = realKeys.filter(k => RUNE_RESOURCE[k] !== real[k].resource);
   assert.deepEqual(badRes, [], `资源池不一致：${badRes.map(k =>
     `${k}(表=${RUNE_RESOURCE[k]} 源=${real[k].resource})`).join(", ")}`);
@@ -910,10 +914,15 @@ test("TARGET_REGION 修掉了老表的五处不符（aura 形状 / ray-surge 宽
 /* -------------------------------------------- */
 
 test("INFLECTIONS 与 spellcraft.mjs 的 INFLECTIONS 键集合一致", () => {
-  const real = Object.keys(parseExportedObject(SPELLCRAFT, "INFLECTIONS"));
-  assert.equal(real.length, 10, `源码应解析出 10 个屈折，实得 ${real.length}：${real.join("/")}`);
-  assert.deepEqual([...INFLECTIONS].sort(), [...real].sort(),
-    "INFLECTIONS 与源码不一致——法术语料的屈折轴会跟着错");
+  const blocks = parseExportedObject(SPELLCRAFT, "INFLECTIONS");
+  const expected = crucibleVersion === "0.12.0" ? [...INFLECTIONS, "reach"] : INFLECTIONS;
+  const ids = Object.keys(blocks);
+  assert.equal(ids.length, crucibleVersion === "0.12.0" ? 11 : 10);
+  assert.deepEqual(ids.sort(), [...expected].sort());
+  for (const id of expected) {
+    assert.equal(/\bid\s*:\s*"(\w+)"/.exec(blocks[id])?.[1], id,
+      `快照读取的 inflection.id 应与屈折键 ${id} 一致`);
+  }
 });
 
 /* -------------------------------------------- */

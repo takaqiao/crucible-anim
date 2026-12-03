@@ -118,6 +118,25 @@ function activeEffect(token, statusId = "burning") {
           statuses: new Set([statusId]), id: statusId, active: true};
 }
 
+test("updateActiveEffect：维持效果被压制时收起光环，解除压制时恢复", async () => {
+  const fake = installFakeSequencer();
+  const token = tokenPlaceable({id: "t1", center: {x: 500, y: 500}});
+  const world = stubFoundry({tokens: [token]});
+  try {
+    installEffectTriggers(deps());
+    const effect = {...activeEffect(token), parent: world.actor, active: false};
+    const ended = [];
+    globalThis.Sequencer.EffectManager.endEffects = async ({origin}) => ended.push(origin);
+    world.fire("updateActiveEffect", effect, {system: {suppression: {incapacitated: true}}});
+    await Promise.resolve();
+    assert.deepEqual(ended, [effect.uuid]);
+    effect.active = true;
+    world.fire("updateActiveEffect", effect, {system: {suppression: {incapacitated: false}}});
+    await afterGrace();
+    assert.equal(fake.sequences.length, 1);
+  } finally { world.restore(); fake.restore(); }
+});
+
 /* -------------------------------------------- */
 /*  updateActiveEffect: disabled 翻转             */
 /* -------------------------------------------- */
@@ -160,7 +179,7 @@ test("updateActiveEffect：disabled 翻真时结束光环，翻假（重新生�
  * 就必须真的播出一份——否则「什么都没播」可能只是因为这条路径整个被别的原因堵死了
  * （桩坏了、规则不匹配、让路期没等够），断言 0 就成了自欺。
  */
-test("updateActiveEffect：非 disabled 字段更新不触发任何播放/清理（等满让路期）", async () => {
+test("updateActiveEffect：无关字段更新不触发任何播放/清理（等满让路期）", async () => {
   const fake = installFakeSequencer();
   const token = tokenPlaceable({id: "t1", center: {x: 500, y: 500}});
   const world = stubFoundry({tokens: [token]});

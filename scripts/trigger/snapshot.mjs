@@ -265,7 +265,7 @@ export function snapshotAction(action, env) {
     })),
     origin, targets,
     usage: {
-      damageType: action.usage?.damageType ?? null,
+      damageType: action.usage?.damageType || (spell && action.damage?.type) || null,
       isAttack: action.usage?.isAttack === true,
       isRanged: action.usage?.isRanged === true,
       skillId: action.usage?.skillId ?? null,

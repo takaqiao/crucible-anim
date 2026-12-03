@@ -172,6 +172,16 @@ test("合成法术会带上 rune/gesture/inflection", () => {
   assert.deepEqual(s.spell, {rune: "storm", gesture: "arrow", inflection: "extend"});
 });
 
+test("法术没有结算目标时仍保留系统准备的伤害类型", () => {
+  const action = {id: "spell.soul.cone", rune: {id: "soul"}, gesture: {id: "cone"},
+    usage: {damageType: ""}, damage: {type: "void"}};
+  assert.equal(snapshotAction(action, ENV).usage.damageType, "void");
+  action.damage.type = "psychic";
+  assert.equal(snapshotAction(action, ENV).usage.damageType, "psychic");
+  action.usage.damageType = "fire";
+  assert.equal(snapshotAction(action, ENV).usage.damageType, "fire");
+});
+
 /* -------------------------------------------- */
 /*  statusIdOf / snapshotEffect                  */
 /* -------------------------------------------- */

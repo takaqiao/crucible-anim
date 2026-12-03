@@ -287,8 +287,8 @@ export function installEffectTriggers(deps) {
    * 缺了这个钩子，在角色卡上停用一个状态之后光环仍在转，重新启用也不会补回来
    * （test/effects-resync.test.mjs 的两条 updateActiveEffect 用例守着这一点）。
    *
-   * 只关心 `disabled` 这一个字段：其余字段变化（duration、描述文本…）与"该不该有光环"
-   * 无关，全部忽略，避免每次编辑效果都触发一轮多余的 Sequencer 查询。
+   * Crucible 0.12 的失能、维持与关联文档也会通过 system.suppression 暂停效果。
+   * 读取更新后的 active，让多种压制原因同时生效时继续隐藏光环。
    *
    * 这里**不设** animationsEnabled 闸：该不该播是 `playPersist` 一处说了算（见 B 组
    * 修复），而收尾侧更不能设——关掉动画开关不该顺带把已经画在画布上的光环的清理入口
@@ -296,7 +296,7 @@ export function installEffectTriggers(deps) {
    */
   Hooks.on("updateActiveEffect", (effect, changed) => {
     try {
-      if (!("disabled" in changed)) return;
+      if (!("disabled" in changed) && !Object.hasOwn(changed.system ?? {}, "suppression")) return;
       if (effect.active) syncEffect(effect, deps, currentEnv());
       else endPersist(effect?.uuid);
     } catch (err) {
